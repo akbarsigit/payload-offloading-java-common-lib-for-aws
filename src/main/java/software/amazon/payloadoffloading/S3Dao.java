@@ -12,9 +12,21 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.ObjectCannedACL;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadResponse;
+import software.amazon.awssdk.services.s3.model.UploadPartRequest;
+import software.amazon.awssdk.services.s3.model.UploadPartResponse;
+import software.amazon.awssdk.services.s3.model.CompletedPart;
+import software.amazon.awssdk.services.s3.model.CompletedMultipartUpload;
+import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest;
 import software.amazon.awssdk.utils.IoUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Dao layer to access S3.
@@ -103,5 +115,71 @@ public class S3Dao {
         }
 
         LOG.info("S3 object deleted, Bucket name: " + s3BucketName + ", Object key: " + s3Key + ".");
+    }
+
+    public void storeTextMultipartInS3(String bucket, String key, String payloadContentStr, int partSize, int multipartThreshold) {
+        byte[] data = payloadContentStr.getBytes(StandardCharsets.UTF_8);
+        if (data.length < multipartThreshold) {
+            storeTextInS3(bucket, key, payloadContentStr);
+            return;
+        }
+
+        CreateMultipartUploadRequest.Builder createBuilder = CreateMultipartUploadRequest.builder()
+            .bucket(bucket)
+            .key(key);
+        if (objectCannedACL != null) {
+            createBuilder.acl(objectCannedACL);
+        }
+        // https://docs.aws.amazon.com/AmazonS3/latest/dev/kms-using-sdks.html
+        if (serverSideEncryptionStrategy != null) {
+            serverSideEncryptionStrategy.decorate(createBuilder);
+        }
+
+        String uploadId = null;
+        try {
+            CreateMultipartUploadResponse createResp = s3Client.createMultipartUpload(createBuilder.build());
+            uploadId = createResp.uploadId();
+
+            int partCount = (int) Math.ceil((double) data.length / partSize);
+            List<CompletedPart> completedParts = new ArrayList<>(partCount);
+
+            for (int partNumber = 1, offset = 0; offset < data.length; partNumber++) {
+                int currSize = Math.min(partSize, data.length - offset);
+                byte[] slice = Arrays.copyOfRange(data, offset, offset + currSize);
+                offset += currSize;
+
+                UploadPartRequest uploadPartRequest = UploadPartRequest.builder()
+                    .bucket(bucket)
+                    .key(key)
+                    .uploadId(uploadId)
+                    .partNumber(partNumber)
+                    .contentLength((long) slice.length)
+                    .build();
+
+                UploadPartResponse upr = s3Client.uploadPart(uploadPartRequest, RequestBody.fromBytes(slice));
+                completedParts.add(CompletedPart.builder().partNumber(partNumber).eTag(upr.eTag()).build());
+            }
+
+            CompletedMultipartUpload completed = CompletedMultipartUpload.builder().parts(completedParts).build();
+            CompleteMultipartUploadRequest completeReq = CompleteMultipartUploadRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .uploadId(uploadId)
+                .multipartUpload(completed)
+                .build();
+            s3Client.completeMultipartUpload(completeReq);
+            LOG.info("S3 multipart object created, Bucket name: " + bucket + ", Object key: " + key + ", Parts: " + completedParts.size() + ".");
+        } catch (SdkException e) {
+            if (uploadId != null) {
+                try {
+                    s3Client.abortMultipartUpload(AbortMultipartUploadRequest.builder().bucket(bucket).key(key).uploadId(uploadId).build());
+                } catch (Exception abortEx) {
+                    LOG.warn("Failed to abort multipart upload after failure.", abortEx);
+                }
+            }
+            String errorMessage = "Failed to store the message content in an S3 multipart object.";
+            LOG.error(errorMessage, e);
+            throw SdkException.create(errorMessage, e);
+        }
     }
 }

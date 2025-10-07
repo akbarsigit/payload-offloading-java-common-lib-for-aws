@@ -150,4 +150,24 @@ public class PayloadStorageAsyncConfiguration extends PayloadStorageConfiguratio
         setObjectCannedACL(objectCannedACL);
         return this;
     }
+
+    /**
+     * Enables or disables multipart upload support.
+     * @param enabled true to enable multipart uploads when threshold exceeded.
+     * @return updated configuration
+     */
+    public PayloadStorageAsyncConfiguration withMultipartUploadEnabled(boolean enabled) {
+        setMultipartUploadEnabled(enabled);
+        return this;
+    }
+
+    /**
+     * Sets the multipart upload threshold (in bytes). Only used when multipart upload is enabled.
+     * @param threshold threshold in bytes (must be >0) otherwise default (5MB) is applied.
+     * @return updated configuration
+     */
+    public PayloadStorageAsyncConfiguration withMultipartUploadThreshold(int threshold) {
+        setMultipartUploadThreshold(threshold);
+        return this;
+    }
 }

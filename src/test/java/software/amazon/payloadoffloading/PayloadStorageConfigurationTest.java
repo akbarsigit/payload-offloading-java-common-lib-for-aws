@@ -99,4 +99,51 @@ public class PayloadStorageConfigurationTest {
         assertTrue(payloadStorageConfiguration.isObjectCannedACLDefined());
         assertEquals(objectCannelACL, payloadStorageConfiguration.getObjectCannedACL());
     }
+
+    @Test
+    public void testMultipartUploadEnabled() {
+        PayloadStorageConfiguration payloadStorageConfiguration = new PayloadStorageConfiguration();
+        
+        payloadStorageConfiguration.setMultipartUploadEnabled(true);
+        assertTrue(payloadStorageConfiguration.isMultipartUploadEnabled());
+        
+        payloadStorageConfiguration.setMultipartUploadEnabled(false);
+        assertFalse(payloadStorageConfiguration.isMultipartUploadEnabled());
+    }
+
+    @Test
+    public void testMultipartUploadThreshold() {
+        PayloadStorageConfiguration payloadStorageConfiguration = new PayloadStorageConfiguration();
+        
+        int customThreshold = 10 * 1024 * 1024; // 10MB
+        payloadStorageConfiguration.setMultipartUploadThreshold(customThreshold);
+        assertEquals(customThreshold, payloadStorageConfiguration.getMultipartUploadThreshold());
+    }
+
+    @Test
+    public void testMultipartUploadPartSize() {
+        PayloadStorageConfiguration payloadStorageConfiguration = new PayloadStorageConfiguration();
+        
+        int customPartSize = 10 * 1024 * 1024; // 10MB
+        payloadStorageConfiguration.setMultipartUploadPartSize(customPartSize);
+        assertEquals(customPartSize, payloadStorageConfiguration.getMultipartUploadPartSize());
+    }
+
+    @Test
+    public void testMultipartConfigurationInCopyConstructor() {
+        S3Client s3 = mock(S3Client.class);
+        
+        PayloadStorageConfiguration original = new PayloadStorageConfiguration();
+        original.withPayloadSupportEnabled(s3, s3BucketName)
+                .withMultipartUploadEnabled(true)
+                .withMultipartUploadThreshold(10 * 1024 * 1024)
+                .setMultipartUploadPartSize(8 * 1024 * 1024);
+        
+        PayloadStorageConfiguration copy = new PayloadStorageConfiguration(original);
+        
+        assertTrue(copy.isMultipartUploadEnabled());
+        assertEquals(10 * 1024 * 1024, copy.getMultipartUploadThreshold());
+        assertEquals(8 * 1024 * 1024, copy.getMultipartUploadPartSize());
+        assertNotSame(copy, original);
+    }
 }

@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.annotations.NotThreadSafe;
 import software.amazon.awssdk.core.exception.SdkClientException;
-import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ObjectCannedACL;
 
 /**
@@ -22,6 +21,12 @@ public abstract class PayloadStorageConfigurationBase {
     private int payloadSizeThreshold = 0;
     private boolean alwaysThroughS3 = false;
     private boolean payloadSupport = false;
+    // Enable multipart upload support (opt-in, default false)
+    private boolean multipartUploadEnabled = false;
+    // Threshold (bytes) above which multipart should be attempted when enabled (default 5MB)
+    private int multipartUploadThreshold = 5 * 1024 * 1024;
+    // Multipart part size (bytes). Each part (except last) must be >=5MB. Default 5MB.
+    private int multipartUploadPartSize = 5 * 1024 * 1024;
     /**
      * This field is optional, it is set only when we want to configure S3 Server Side Encryption with KMS.
      */
@@ -44,6 +49,9 @@ public abstract class PayloadStorageConfigurationBase {
         this.payloadSizeThreshold = other.getPayloadSizeThreshold();
         this.serverSideEncryptionStrategy = other.getServerSideEncryptionStrategy();
         this.objectCannedACL = other.getObjectCannedACL();
+        this.multipartUploadEnabled = other.isMultipartUploadEnabled();
+        this.multipartUploadThreshold = other.getMultipartUploadThreshold();
+        this.multipartUploadPartSize = other.getMultipartUploadPartSize();
     }
 
     /**
@@ -174,5 +182,57 @@ public abstract class PayloadStorageConfigurationBase {
      */
     public ObjectCannedACL getObjectCannedACL() {
         return objectCannedACL;
+    }
+
+    /**
+     * Checks whether multipart upload support is enabled. Default: false.
+     *
+     * @return true if multipart upload support is enabled.
+     */
+    public boolean isMultipartUploadEnabled() { return multipartUploadEnabled; }
+
+    /**
+     * Enable or disable multipart upload support. When enabling, callers should ensure they provide a PayloadStore
+     * implementation capable of multipart operations; otherwise normal single PUT behavior will be used.
+     *
+     * @param multipartUploadEnabled flag to enable/disable multipart support.
+     */
+    public void setMultipartUploadEnabled(boolean multipartUploadEnabled) { this.multipartUploadEnabled = multipartUploadEnabled; }
+
+    /**
+     * Gets the multipart upload threshold in bytes. Default 5MB.
+     *
+     * @return threshold in bytes.
+     */
+    public int getMultipartUploadThreshold() { return multipartUploadThreshold; }
+
+    /**
+     * Sets the multipart upload threshold in bytes. Values less than or equal to zero will reset to default (5MB).
+     *
+     * @param multipartUploadThreshold threshold in bytes
+     */
+    public void setMultipartUploadThreshold(int multipartUploadThreshold) {
+        if (multipartUploadThreshold <= 0) {
+            this.multipartUploadThreshold = 5 * 1024 * 1024;
+        } else {
+            this.multipartUploadThreshold = multipartUploadThreshold;
+        }
+    }
+
+    /**
+     * Gets the configured multipart upload part size (bytes). Default 5MB.
+     */
+    public int getMultipartUploadPartSize() { return multipartUploadPartSize; }
+
+    /**
+     * Sets the multipart upload part size (bytes). Values < 5MB are rounded up to 5MB.
+     */
+    public void setMultipartUploadPartSize(int partSize) {
+        int min = 5 * 1024 * 1024;
+        if (partSize < min) {
+            this.multipartUploadPartSize = min;
+        } else {
+            this.multipartUploadPartSize = partSize;
+        }
     }
 }

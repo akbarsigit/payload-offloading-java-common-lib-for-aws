@@ -99,4 +99,51 @@ public class PayloadStorageAsyncConfigurationTest {
         assertTrue(payloadStorageConfiguration.isObjectCannedACLDefined());
         assertEquals(objectCannelACL, payloadStorageConfiguration.getObjectCannedACL());
     }
+
+    @Test
+    public void testMultipartUploadEnabled() {
+        PayloadStorageAsyncConfiguration payloadStorageConfiguration = new PayloadStorageAsyncConfiguration();
+        
+        payloadStorageConfiguration.setMultipartUploadEnabled(true);
+        assertTrue(payloadStorageConfiguration.isMultipartUploadEnabled());
+        
+        payloadStorageConfiguration.setMultipartUploadEnabled(false);
+        assertFalse(payloadStorageConfiguration.isMultipartUploadEnabled());
+    }
+
+    @Test
+    public void testMultipartUploadThreshold() {
+        PayloadStorageAsyncConfiguration payloadStorageConfiguration = new PayloadStorageAsyncConfiguration();
+        
+        int customThreshold = 10 * 1024 * 1024; // 10MB
+        payloadStorageConfiguration.setMultipartUploadThreshold(customThreshold);
+        assertEquals(customThreshold, payloadStorageConfiguration.getMultipartUploadThreshold());
+    }
+
+    @Test
+    public void testMultipartUploadPartSize() {
+        PayloadStorageAsyncConfiguration payloadStorageConfiguration = new PayloadStorageAsyncConfiguration();
+        
+        int customPartSize = 10 * 1024 * 1024; // 10MB
+        payloadStorageConfiguration.setMultipartUploadPartSize(customPartSize);
+        assertEquals(customPartSize, payloadStorageConfiguration.getMultipartUploadPartSize());
+    }
+
+    @Test
+    public void testMultipartConfigurationInCopyConstructor() {
+        S3AsyncClient s3Async = mock(S3AsyncClient.class);
+        
+        PayloadStorageAsyncConfiguration original = new PayloadStorageAsyncConfiguration();
+        original.withPayloadSupportEnabled(s3Async, s3BucketName)
+                .withMultipartUploadEnabled(true)
+                .withMultipartUploadThreshold(10 * 1024 * 1024)
+                .setMultipartUploadPartSize(8 * 1024 * 1024);
+        
+        PayloadStorageAsyncConfiguration copy = new PayloadStorageAsyncConfiguration(original);
+        
+        assertTrue(copy.isMultipartUploadEnabled());
+        assertEquals(10 * 1024 * 1024, copy.getMultipartUploadThreshold());
+        assertEquals(8 * 1024 * 1024, copy.getMultipartUploadPartSize());
+        assertNotSame(copy, original);
+    }
 }

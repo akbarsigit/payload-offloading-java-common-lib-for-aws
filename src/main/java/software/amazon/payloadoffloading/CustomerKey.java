@@ -1,6 +1,7 @@
 package software.amazon.payloadoffloading;
 
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
 import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
 
 public class CustomerKey implements ServerSideEncryptionStrategy {
@@ -14,5 +15,11 @@ public class CustomerKey implements ServerSideEncryptionStrategy {
     public void decorate(PutObjectRequest.Builder putObjectRequestBuilder) {
         putObjectRequestBuilder.serverSideEncryption(ServerSideEncryption.AWS_KMS);
         putObjectRequestBuilder.ssekmsKeyId(awsKmsKeyId);
+    }
+
+    @Override
+    public void decorate(CreateMultipartUploadRequest.Builder createMultipartUploadRequestBuilder) {
+        createMultipartUploadRequestBuilder.serverSideEncryption(ServerSideEncryption.AWS_KMS);
+        createMultipartUploadRequestBuilder.ssekmsKeyId(awsKmsKeyId);
     }
 }
