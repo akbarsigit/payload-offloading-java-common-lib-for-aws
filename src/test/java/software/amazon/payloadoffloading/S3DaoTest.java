@@ -2,23 +2,20 @@ package software.amazon.payloadoffloading;
 
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.S3AsyncClient;
-import software.amazon.awssdk.services.s3.model.ObjectCannedACL;
+import software.amazon.awssdk.services.s3.model.*;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.mockito.ArgumentCaptor;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -32,13 +29,11 @@ public class S3DaoTest {
     private final ServerSideEncryptionStrategy serverSideEncryptionStrategy = ServerSideEncryptionFactory.awsManagedCmk();
     private final ObjectCannedACL objectCannedACL = ObjectCannedACL.PUBLIC_READ;
     private S3Client s3Client;
-    private S3AsyncClient s3AsyncClient;
     private S3Dao dao;
 
     @BeforeEach
     public void setup() {
         s3Client = mock(S3Client.class);
-        s3AsyncClient = mock(S3AsyncClient.class);
     }
 
     @Test
@@ -84,26 +79,147 @@ public class S3DaoTest {
     }
     
     @Test
-    public void storeTextStreamInS3_ThrowsIllegalStateWhenS3AsyncClientNotProvided() {
-        dao = new S3Dao(s3Client, null, null, null);
+    public void storeTextStreamInS3WithoutSSEOrCannedTest() {
+        dao = new S3Dao(s3Client);
+
+        CreateMultipartUploadResponse createResponse = CreateMultipartUploadResponse.builder()
+            .uploadId("test-upload-id")
+            .build();
+        when(s3Client.createMultipartUpload(any(CreateMultipartUploadRequest.class)))
+            .thenReturn(createResponse);
+
+        UploadPartResponse uploadPartResponse = UploadPartResponse.builder()
+            .eTag("test-etag")
+            .build();
+        when(s3Client.uploadPart(any(UploadPartRequest.class), any(RequestBody.class)))
+            .thenReturn(uploadPartResponse);
+
+        CompleteMultipartUploadResponse completeResponse = CompleteMultipartUploadResponse.builder()
+            .build();
+        when(s3Client.completeMultipartUpload(any(CompleteMultipartUploadRequest.class)))
+            .thenReturn(completeResponse);
 
         byte[] testData = "Test streaming data".getBytes(StandardCharsets.UTF_8);
         InputStream inputStream = new ByteArrayInputStream(testData);
 
-        assertThrows(IllegalStateException.class, () -> {
-            dao.storeTextStreamInS3(S3_BUCKET_NAME, ANY_S3_KEY, inputStream);
-        });
+        dao.storeTextStreamInS3(S3_BUCKET_NAME, ANY_S3_KEY, inputStream);
+
+        ArgumentCaptor<CreateMultipartUploadRequest> createCaptor = ArgumentCaptor.forClass(CreateMultipartUploadRequest.class);
+        verify(s3Client, times(1)).createMultipartUpload(createCaptor.capture());
+        
+        assertEquals(S3_BUCKET_NAME, createCaptor.getValue().bucket());
+        assertEquals(ANY_S3_KEY, createCaptor.getValue().key());
+        assertNull(createCaptor.getValue().serverSideEncryption());
+        assertNull(createCaptor.getValue().acl());
+
+        verify(s3Client, times(1)).uploadPart(any(UploadPartRequest.class), any(RequestBody.class));
+        verify(s3Client, times(1)).completeMultipartUpload(any(CompleteMultipartUploadRequest.class));
     }
 
     @Test
-    public void storeTextStreamInS3_ThrowsExceptionWhenTransferManagerNotProvided() {
-        dao = new S3Dao(s3Client);
+    public void storeTextStreamInS3WithSSETest() {
+        dao = new S3Dao(s3Client, serverSideEncryptionStrategy, null);
 
-        byte[] testData = "Test data".getBytes(StandardCharsets.UTF_8);
+        CreateMultipartUploadResponse createResponse = CreateMultipartUploadResponse.builder()
+            .uploadId("test-upload-id")
+            .build();
+        when(s3Client.createMultipartUpload(any(CreateMultipartUploadRequest.class)))
+            .thenReturn(createResponse);
+
+        UploadPartResponse uploadPartResponse = UploadPartResponse.builder()
+            .eTag("test-etag")
+            .build();
+        when(s3Client.uploadPart(any(UploadPartRequest.class), any(RequestBody.class)))
+            .thenReturn(uploadPartResponse);
+
+        CompleteMultipartUploadResponse completeResponse = CompleteMultipartUploadResponse.builder()
+            .build();
+        when(s3Client.completeMultipartUpload(any(CompleteMultipartUploadRequest.class)))
+            .thenReturn(completeResponse);
+
+        byte[] testData = "Test streaming data".getBytes(StandardCharsets.UTF_8);
         InputStream inputStream = new ByteArrayInputStream(testData);
 
-        assertThrows(IllegalStateException.class, () -> {
-            dao.storeTextStreamInS3(S3_BUCKET_NAME, ANY_S3_KEY, inputStream);
-        });
+        dao.storeTextStreamInS3(S3_BUCKET_NAME, ANY_S3_KEY, inputStream);
+
+        ArgumentCaptor<CreateMultipartUploadRequest> createCaptor = ArgumentCaptor.forClass(CreateMultipartUploadRequest.class);
+        verify(s3Client, times(1)).createMultipartUpload(createCaptor.capture());
+        
+        assertEquals(S3_BUCKET_NAME, createCaptor.getValue().bucket());
+        assertEquals(ANY_S3_KEY, createCaptor.getValue().key());
+        assertEquals(ServerSideEncryption.AWS_KMS, createCaptor.getValue().serverSideEncryption());
+        assertNull(createCaptor.getValue().acl());
+
+        verify(s3Client, times(1)).uploadPart(any(UploadPartRequest.class), any(RequestBody.class));
+        verify(s3Client, times(1)).completeMultipartUpload(any(CompleteMultipartUploadRequest.class));
+    }
+
+    @Test
+    public void storeTextStreamInS3WithBothSSEAndCannedACLTest() {
+        dao = new S3Dao(s3Client, serverSideEncryptionStrategy, objectCannedACL);
+
+        CreateMultipartUploadResponse createResponse = CreateMultipartUploadResponse.builder()
+            .uploadId("test-upload-id")
+            .build();
+        when(s3Client.createMultipartUpload(any(CreateMultipartUploadRequest.class)))
+            .thenReturn(createResponse);
+
+        UploadPartResponse uploadPartResponse = UploadPartResponse.builder()
+            .eTag("test-etag")
+            .build();
+        when(s3Client.uploadPart(any(UploadPartRequest.class), any(RequestBody.class)))
+            .thenReturn(uploadPartResponse);
+
+        CompleteMultipartUploadResponse completeResponse = CompleteMultipartUploadResponse.builder()
+            .build();
+        when(s3Client.completeMultipartUpload(any(CompleteMultipartUploadRequest.class)))
+            .thenReturn(completeResponse);
+
+        byte[] testData = "Test streaming data".getBytes(StandardCharsets.UTF_8);
+        InputStream inputStream = new ByteArrayInputStream(testData);
+
+        dao.storeTextStreamInS3(S3_BUCKET_NAME, ANY_S3_KEY, inputStream);
+
+        ArgumentCaptor<CreateMultipartUploadRequest> createCaptor = ArgumentCaptor.forClass(CreateMultipartUploadRequest.class);
+        verify(s3Client, times(1)).createMultipartUpload(createCaptor.capture());
+        
+        assertEquals(S3_BUCKET_NAME, createCaptor.getValue().bucket());
+        assertEquals(ANY_S3_KEY, createCaptor.getValue().key());
+        assertEquals(ServerSideEncryption.AWS_KMS, createCaptor.getValue().serverSideEncryption());
+        assertEquals(objectCannedACL, createCaptor.getValue().acl());
+
+        verify(s3Client, times(1)).uploadPart(any(UploadPartRequest.class), any(RequestBody.class));
+        verify(s3Client, times(1)).completeMultipartUpload(any(CompleteMultipartUploadRequest.class));
+    }
+
+    @Test
+    public void storeTextStreamInS3WithMultiplePartsTest() {
+        dao = new S3Dao(s3Client);
+
+        CreateMultipartUploadResponse createResponse = CreateMultipartUploadResponse.builder()
+            .uploadId("test-upload-id")
+            .build();
+        when(s3Client.createMultipartUpload(any(CreateMultipartUploadRequest.class)))
+            .thenReturn(createResponse);
+
+        UploadPartResponse uploadPartResponse = UploadPartResponse.builder()
+            .eTag("test-etag")
+            .build();
+        when(s3Client.uploadPart(any(UploadPartRequest.class), any(RequestBody.class)))
+            .thenReturn(uploadPartResponse);
+
+        CompleteMultipartUploadResponse completeResponse = CompleteMultipartUploadResponse.builder()
+            .build();
+        when(s3Client.completeMultipartUpload(any(CompleteMultipartUploadRequest.class)))
+            .thenReturn(completeResponse);
+
+        byte[] testData = new byte[5 * 1024 * 1024 + 1];
+        InputStream inputStream = new ByteArrayInputStream(testData);
+
+        dao.storeTextStreamInS3(S3_BUCKET_NAME, ANY_S3_KEY, inputStream);
+
+        verify(s3Client, times(1)).createMultipartUpload(any(CreateMultipartUploadRequest.class));
+        verify(s3Client, times(2)).uploadPart(any(UploadPartRequest.class), any(RequestBody.class));
+        verify(s3Client, times(1)).completeMultipartUpload(any(CompleteMultipartUploadRequest.class));
     }
 }

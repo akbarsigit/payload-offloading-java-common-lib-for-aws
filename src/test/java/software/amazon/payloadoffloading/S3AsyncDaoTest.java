@@ -2,23 +2,28 @@ package software.amazon.payloadoffloading;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.core.ResponseBytes;
+import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.ObjectCannedACL;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
@@ -110,5 +115,24 @@ public class S3AsyncDaoTest {
         dao.deletePayloadFromS3(S3_BUCKET_NAME, ANY_S3_KEY).join();
 
         verify(s3AsyncClient, times(1)).deleteObject(any(DeleteObjectRequest.class));
+    }
+
+    @Test
+    public void getTextStreamFromS3Test() {
+        dao = new S3AsyncDao(s3AsyncClient);
+        
+        byte[] testData = ANY_PAYLOAD.getBytes(StandardCharsets.UTF_8);
+        ByteArrayInputStream byteArrayInputStream = new ByteArrayInputStream(testData);
+        GetObjectResponse getObjectResponse = GetObjectResponse.builder().build();
+        ResponseInputStream<GetObjectResponse> mockResponseStream = 
+            new ResponseInputStream<>(getObjectResponse, byteArrayInputStream);
+        
+        when(s3AsyncClient.getObject(any(GetObjectRequest.class), any(AsyncResponseTransformer.class)))
+            .thenReturn(CompletableFuture.completedFuture(mockResponseStream));
+
+        ResponseInputStream<GetObjectResponse> stream = dao.getTextStreamFromS3(S3_BUCKET_NAME, ANY_S3_KEY).join();
+
+        verify(s3AsyncClient, times(1)).getObject(any(GetObjectRequest.class), any(AsyncResponseTransformer.class));
+        assertNotNull(stream);
     }
 }

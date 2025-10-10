@@ -112,38 +112,16 @@ public class PayloadStorageAsyncConfigurationTest {
     }
 
     @Test
-    public void testStreamUploadThreshold() {
-        PayloadStorageAsyncConfiguration payloadStorageConfiguration = new PayloadStorageAsyncConfiguration();
-        
-        int customThreshold = 10 * 1024 * 1024; // 10MB
-        payloadStorageConfiguration.setStreamUploadThreshold(customThreshold);
-        assertEquals(customThreshold, payloadStorageConfiguration.getStreamUploadThreshold());
-    }
-
-    @Test
-    public void testStreamUploadPartSize() {
-        PayloadStorageAsyncConfiguration payloadStorageConfiguration = new PayloadStorageAsyncConfiguration();
-        
-        int customPartSize = 10 * 1024 * 1024; // 10MB
-        payloadStorageConfiguration.setStreamUploadPartSize(customPartSize);
-        assertEquals(customPartSize, payloadStorageConfiguration.getStreamUploadPartSize());
-    }
-
-    @Test
     public void testStreamConfigurationInCopyConstructor() {
         S3AsyncClient s3Async = mock(S3AsyncClient.class);
         
         PayloadStorageAsyncConfiguration original = new PayloadStorageAsyncConfiguration();
         original.withPayloadSupportEnabled(s3Async, s3BucketName)
-                .withStreamUploadEnabled(true)
-                .withStreamUploadThreshold(10 * 1024 * 1024)
-                .setStreamUploadPartSize(8 * 1024 * 1024);
+                .withStreamUploadEnabled(true);
         
         PayloadStorageAsyncConfiguration copy = new PayloadStorageAsyncConfiguration(original);
         
         assertTrue(copy.isStreamUploadEnabled());
-        assertEquals(10 * 1024 * 1024, copy.getStreamUploadThreshold());
-        assertEquals(8 * 1024 * 1024, copy.getStreamUploadPartSize());
         assertNotSame(copy, original);
     }
 }

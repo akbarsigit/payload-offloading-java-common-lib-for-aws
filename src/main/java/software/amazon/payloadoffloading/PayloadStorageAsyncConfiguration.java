@@ -160,24 +160,4 @@ public class PayloadStorageAsyncConfiguration extends PayloadStorageConfiguratio
         setStreamUploadEnabled(enabled);
         return this;
     }
-
-    /**
-     * Sets the stream upload threshold (in bytes). Only used when stream upload is enabled.
-     * @param threshold threshold in bytes (must be >0) otherwise default (5MB) is applied.
-     * @return updated configuration
-     */
-    public PayloadStorageAsyncConfiguration withStreamUploadThreshold(int threshold) {
-        setStreamUploadThreshold(threshold);
-        return this;
-    }
-
-    public PayloadStorageAsyncConfiguration withStreamUploadPartSize(int partSize) {
-        setStreamUploadPartSize(partSize);
-        return this;
-    }
-
-    public PayloadStorageAsyncConfiguration withS3Region(String s3Region) {
-        setS3Region(s3Region);
-        return this;
-    }
 }

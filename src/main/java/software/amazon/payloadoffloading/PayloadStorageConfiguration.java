@@ -36,17 +36,18 @@ public class PayloadStorageConfiguration extends PayloadStorageConfigurationBase
     private static final Logger LOG = LoggerFactory.getLogger(PayloadStorageConfiguration.class);
 
     private S3Client s3;
-    private S3AsyncClient s3Async;
+    private int streamUploadPartSize;
+    private int streamUploadThreshold;
 
     public PayloadStorageConfiguration() {
         s3 = null;
-        s3Async = null;
     }
 
     public PayloadStorageConfiguration(PayloadStorageConfiguration other) {
         super(other);
         this.s3 = other.getS3Client();
-        this.s3Async = other.getS3AsyncClient();
+        this.streamUploadThreshold = other.getStreamUploadThreshold();
+        this.streamUploadPartSize = other.getStreamUploadPartSize();
     }
 
     /**
@@ -104,37 +105,6 @@ public class PayloadStorageConfiguration extends PayloadStorageConfigurationBase
      */
     public S3Client getS3Client() {
         return s3;
-    }
-
-    /**
-     * Sets the optional Amazon S3 async client to be used for TransferManager.
-     * This is useful for pre-configuring the async client with specific endpoint/credentials
-     * (e.g., for LocalStack testing).
-     *
-     * @param s3AsyncClient The S3AsyncClient to use for TransferManager operations.
-     */
-    public void setS3AsyncClient(S3AsyncClient s3AsyncClient) {
-        this.s3Async = s3AsyncClient;
-    }
-
-    /**
-     * Sets the optional Amazon S3 async client to be used for TransferManager.
-     *
-     * @param s3AsyncClient The S3AsyncClient to use for TransferManager operations.
-     * @return the updated PayloadStorageConfiguration object.
-     */
-    public PayloadStorageConfiguration withS3AsyncClient(S3AsyncClient s3AsyncClient) {
-        setS3AsyncClient(s3AsyncClient);
-        return this;
-    }
-
-    /**
-     * Gets the Amazon S3 async client which is being used for TransferManager operations.
-     *
-     * @return Reference to the Amazon S3 async client, or null if not configured.
-     */
-    public S3AsyncClient getS3AsyncClient() {
-        return s3Async;
     }
 
     /**
@@ -209,8 +179,42 @@ public class PayloadStorageConfiguration extends PayloadStorageConfigurationBase
         return this;
     }
 
-    public PayloadStorageConfiguration withS3Region(String s3Region) {
-        setS3Region(s3Region);
-        return this;
+
+    /**
+     * Gets the stream upload threshold in bytes. Default 5MB.
+     *
+     * @return threshold in bytes.
+     */
+    public int getStreamUploadThreshold() { return streamUploadThreshold; }
+
+    /**
+     * Sets the stream upload threshold in bytes. Values less than or equal to zero will reset to default (5MB).
+     *
+     * @param streamUploadThreshold threshold in bytes
+     */
+    public void setStreamUploadThreshold(int streamUploadThreshold) {
+        int min = 5 * 1024 * 1024;
+        if (streamUploadThreshold <= min) {
+            this.streamUploadThreshold = min;
+        } else {
+            this.streamUploadThreshold = streamUploadThreshold;
+        }
+    }
+
+    /**
+     * Gets the configured stream upload part size (bytes). Default 5MB.
+     */
+    public int getStreamUploadPartSize() { return streamUploadPartSize; }
+
+    /**
+     * Sets the stream upload part size (bytes). Values < 5MB are rounded up to 5MB.
+     */
+    public void setStreamUploadPartSize(int partSize) {
+        int min = 5 * 1024 * 1024;
+        if (partSize < min) {
+            this.streamUploadPartSize = min;
+        } else {
+            this.streamUploadPartSize = partSize;
+        }
     }
 }

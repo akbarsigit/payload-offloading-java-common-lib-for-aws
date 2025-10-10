@@ -18,7 +18,6 @@ public abstract class PayloadStorageConfigurationBase {
     private static final Logger LOG = LoggerFactory.getLogger(PayloadStorageConfigurationBase.class);
 
     private String s3BucketName;
-    private String s3Region = "ap-southeast-1";
     private int payloadSizeThreshold = 0;
     private boolean alwaysThroughS3 = false;
     private boolean payloadSupport = false;
@@ -51,9 +50,6 @@ public abstract class PayloadStorageConfigurationBase {
         this.serverSideEncryptionStrategy = other.getServerSideEncryptionStrategy();
         this.objectCannedACL = other.getObjectCannedACL();
         this.streamUploadEnabled = other.isStreamUploadEnabled();
-        this.streamUploadThreshold = other.getStreamUploadThreshold();
-        this.streamUploadPartSize = other.getStreamUploadPartSize();
-        this.s3Region = other.getS3Region();
     }
 
     /**
@@ -200,50 +196,4 @@ public abstract class PayloadStorageConfigurationBase {
      * @param streamUploadEnabled flag to enable/disable stream support.
      */
     public void setStreamUploadEnabled(boolean streamUploadEnabled) { this.streamUploadEnabled = streamUploadEnabled; }
-
-    /**
-     * Gets the stream upload threshold in bytes. Default 5MB.
-     *
-     * @return threshold in bytes.
-     */
-    public long getStreamUploadThreshold() { return streamUploadThreshold; }
-
-    /**
-     * Sets the stream upload threshold in bytes. Values less than or equal to zero will reset to default (5MB).
-     *
-     * @param streamUploadThreshold threshold in bytes
-     */
-    public void setStreamUploadThreshold(long streamUploadThreshold) {
-        long min = 5 * 1024 * 1024L;
-        if (streamUploadThreshold <= min) {
-            this.streamUploadThreshold = min;
-        } else {
-            this.streamUploadThreshold = streamUploadThreshold;
-        }
-    }
-
-    /**
-     * Gets the configured stream upload part size (bytes). Default 5MB.
-     */
-    public long getStreamUploadPartSize() { return streamUploadPartSize; }
-
-    /**
-     * Sets the stream upload part size (bytes). Values < 5MB are rounded up to 5MB.
-     */
-    public void setStreamUploadPartSize(long partSize) {
-        long min = 5 * 1024 * 1024L;
-        if (partSize < min) {
-            this.streamUploadPartSize = min;
-        } else {
-            this.streamUploadPartSize = partSize;
-        }
-    }
-
-    public void setS3Region(String s3Region) {
-        this.s3Region = s3Region;
-    }
-
-    public String getS3Region() {
-        return this.s3Region;
-    }
 }

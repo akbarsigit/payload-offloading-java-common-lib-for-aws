@@ -6,22 +6,26 @@ import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.core.async.AsyncRequestBody;
-import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.ObjectCannedACL;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import software.amazon.awssdk.transfer.s3.S3TransferManager;
-import software.amazon.awssdk.transfer.s3.model.UploadRequest;
+import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CompletedMultipartUpload;
+import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CompletedPart;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadResponse;
+import software.amazon.awssdk.services.s3.model.UploadPartRequest;
+import software.amazon.awssdk.services.s3.model.UploadPartResponse;
 import software.amazon.awssdk.utils.IoUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ExecutorService;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Dao layer to access S3.
@@ -31,7 +35,8 @@ public class S3Dao {
     private final S3Client s3Client;
     private final ServerSideEncryptionStrategy serverSideEncryptionStrategy;
     private final ObjectCannedACL objectCannedACL;
-    private S3AsyncClient s3AsyncClient;
+    private int streamUploadPartSize = 5 * 1024 * 1024; // Default 5MB
+    private int streamUploadThreshold = 5 * 1024 * 1024; // Default 5MB
 
     public S3Dao(S3Client s3Client) {
         this.s3Client = s3Client;
@@ -45,18 +50,12 @@ public class S3Dao {
         this.objectCannedACL = objectCannedACL;
     }
 
-    public S3Dao(S3Client s3Client, S3AsyncClient s3AsyncClient) {
+    public S3Dao(S3Client s3Client, ServerSideEncryptionStrategy serverSideEncryptionStrategy, ObjectCannedACL objectCannedACL, int streamUploadThreshold, int streamUploadPartSize) {
         this.s3Client = s3Client;
-        this.s3AsyncClient = s3AsyncClient;
-        this.serverSideEncryptionStrategy = null;
-        this.objectCannedACL = null;
-    }
-
-    public S3Dao(S3Client s3Client, S3AsyncClient s3AsyncClient, ServerSideEncryptionStrategy serverSideEncryptionStrategy, ObjectCannedACL objectCannedACL) {
-        this.s3Client = s3Client;
-        this.s3AsyncClient = s3AsyncClient;
         this.serverSideEncryptionStrategy = serverSideEncryptionStrategy;
         this.objectCannedACL = objectCannedACL;
+        this.streamUploadThreshold = streamUploadThreshold;
+        this.streamUploadPartSize = streamUploadPartSize;
     }
 
     public String getTextFromS3(String s3BucketName, String s3Key) {
@@ -148,45 +147,110 @@ public class S3Dao {
 
 
     /**
-     * Stores a stream of data to S3 using TransferManager
-     * Requires S3AsyncClient to be provided in the constructor.
+     * Stores a stream of data to S3 using multipart upload.
+     * This method reads the stream in chunks and uploads each part separately,
+     * which is suitable for large payloads without requiring the entire content in memory.
      * 
      * @param bucket The S3 bucket name
      * @param key The S3 object key
      * @param payloadStream The input stream to upload
-     * @throws IllegalStateException if S3AsyncClient was not provided in constructor
+     * @throws SdkException if the upload fails
      */
     public void storeTextStreamInS3(String bucket, String key, InputStream payloadStream) {
-        if (s3AsyncClient == null) {
-            throw new IllegalStateException("S3AsyncClient must be provided in constructor for streaming uploads");
-        }
-
-        S3TransferManager transferManager = S3TransferManager.builder().s3Client(s3AsyncClient).build();
-        ExecutorService executor = Executors.newSingleThreadExecutor();
-
+        String uploadId = null;
+        List<CompletedPart> completedParts = new ArrayList<>();
+        
         try {
-            UploadRequest.Builder uploadBuilder = UploadRequest.builder()
-                .putObjectRequest(b -> {
-                    b.bucket(bucket).key(key);
-                    if (objectCannedACL != null) {
-                        b.acl(objectCannedACL);
-                    }
-                    // https://docs.aws.amazon.com/AmazonS3/latest/dev/kms-using-sdks.htransferManagerl
-                    if (serverSideEncryptionStrategy != null) {
-                        serverSideEncryptionStrategy.decorate(b);
-                    }
-                })
-                .requestBody(AsyncRequestBody.fromInputStream(payloadStream, null, executor));
-
-            transferManager.upload(uploadBuilder.build()).completionFuture().join();
-            LOG.info("S3 stream object created from InputStream, Bucket name: " + bucket + ", Object key: " + key + ".");
-        } catch (Exception e) {
-            String errorMessage = "Failed to store the message content from InputStream in an S3 stream object.";
+            CreateMultipartUploadRequest.Builder createRequestBuilder = CreateMultipartUploadRequest.builder()
+                .bucket(bucket)
+                .key(key);
+            
+            if (objectCannedACL != null) {
+                createRequestBuilder.acl(objectCannedACL);
+            }
+            
+            // https://docs.aws.amazon.com/AmazonS3/latest/dev/kms-using-sdks.html
+            if (serverSideEncryptionStrategy != null) {
+                serverSideEncryptionStrategy.decorate(createRequestBuilder);
+            }
+            
+            CreateMultipartUploadResponse createResponse = s3Client.createMultipartUpload(createRequestBuilder.build());
+            uploadId = createResponse.uploadId();
+            
+            byte[] buffer = new byte[streamUploadPartSize];
+            int partNumber = 1;
+            int bytesRead;
+            
+            while ((bytesRead = payloadStream.read(buffer)) > 0) {
+                RequestBody requestBody = RequestBody.fromBytes(bytesRead == buffer.length ? buffer : 
+                    java.util.Arrays.copyOf(buffer, bytesRead));
+                
+                UploadPartRequest uploadPartRequest = UploadPartRequest.builder()
+                    .bucket(bucket)
+                    .key(key)
+                    .uploadId(uploadId)
+                    .partNumber(partNumber)
+                    .build();
+                
+                UploadPartResponse uploadPartResponse = s3Client.uploadPart(uploadPartRequest, requestBody);
+                
+                CompletedPart completedPart = CompletedPart.builder()
+                    .partNumber(partNumber)
+                    .eTag(uploadPartResponse.eTag())
+                    .build();
+                
+                completedParts.add(completedPart);
+                partNumber++;
+            }
+            
+            CompletedMultipartUpload completedMultipartUpload = CompletedMultipartUpload.builder()
+                .parts(completedParts)
+                .build();
+            
+            CompleteMultipartUploadRequest completeRequest = CompleteMultipartUploadRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .uploadId(uploadId)
+                .multipartUpload(completedMultipartUpload)
+                .build();
+            
+            s3Client.completeMultipartUpload(completeRequest);
+            LOG.info("S3 stream object created from InputStream using multipart upload, Bucket name: " + bucket + ", Object key: " + key + ".");
+            
+        } catch (IOException e) {
+            // Abort the multipart upload if it was initiated
+            if (uploadId != null) {
+                try {
+                    AbortMultipartUploadRequest abortRequest = AbortMultipartUploadRequest.builder()
+                        .bucket(bucket)
+                        .key(key)
+                        .uploadId(uploadId)
+                        .build();
+                    s3Client.abortMultipartUpload(abortRequest);
+                } catch (Exception abortException) {
+                    LOG.warn("Failed to abort multipart upload", abortException);
+                }
+            }
+            String errorMessage = "Failed to read from InputStream during multipart upload.";
+            LOG.error(errorMessage, e);
+            throw SdkClientException.create(errorMessage, e);
+        } catch (SdkException e) {
+            // Abort the multipart upload if it was initiated
+            if (uploadId != null) {
+                try {
+                    AbortMultipartUploadRequest abortRequest = AbortMultipartUploadRequest.builder()
+                        .bucket(bucket)
+                        .key(key)
+                        .uploadId(uploadId)
+                        .build();
+                    s3Client.abortMultipartUpload(abortRequest);
+                } catch (Exception abortException) {
+                    LOG.warn("Failed to abort multipart upload", abortException);
+                }
+            }
+            String errorMessage = "Failed to store the message content from InputStream in an S3 object using multipart upload.";
             LOG.error(errorMessage, e);
             throw SdkException.create(errorMessage, e);
-        } finally {
-            transferManager.close();
-            executor.shutdownNow();
         }
     }
 }
