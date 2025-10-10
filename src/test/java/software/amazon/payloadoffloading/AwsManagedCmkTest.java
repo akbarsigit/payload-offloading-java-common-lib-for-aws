@@ -24,7 +24,7 @@ public class AwsManagedCmkTest {
     
 
     @Test
-    public void testAwsManagedCmkStrategyMultipartSetsCorrectEncryptionValues() {
+    public void testAwsManagedCmkStrategyStreamSetsCorrectEncryptionValues() {
         AwsManagedCmk awsManagedCmk = new AwsManagedCmk();
 
         CreateMultipartUploadRequest.Builder createMultipartUploadRequestBuilder = CreateMultipartUploadRequest.builder();

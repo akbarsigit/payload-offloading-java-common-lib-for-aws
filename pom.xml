@@ -36,13 +36,13 @@
     </developers>
 
     <properties>
-        <aws-java-sdk.version>2.20.130</aws-java-sdk.version>
+        <aws-java-sdk.version>2.27.14</aws-java-sdk.version>
     </properties>
 
     <dependencies>
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
-            <artifactId>s3</artifactId>
+            <artifactId>s3-transfer-manager</artifactId>
             <version>${aws-java-sdk.version}</version>
         </dependency>
         <dependency>

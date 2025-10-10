@@ -11,7 +11,7 @@ public class AwsManagedCmk implements ServerSideEncryptionStrategy {
     }
 
     @Override
-    public void decorate(CreateMultipartUploadRequest.Builder createMultipartUploadRequestBuilder) {
-        createMultipartUploadRequestBuilder.serverSideEncryption(ServerSideEncryption.AWS_KMS);
+    public void decorate(CreateMultipartUploadRequest.Builder createStreamUploadRequestBuilder) {
+        createStreamUploadRequestBuilder.serverSideEncryption(ServerSideEncryption.AWS_KMS);
     }
 }

@@ -18,15 +18,16 @@ public abstract class PayloadStorageConfigurationBase {
     private static final Logger LOG = LoggerFactory.getLogger(PayloadStorageConfigurationBase.class);
 
     private String s3BucketName;
+    private String s3Region = "ap-southeast-1";
     private int payloadSizeThreshold = 0;
     private boolean alwaysThroughS3 = false;
     private boolean payloadSupport = false;
-    // Enable multipart upload support (opt-in, default false)
-    private boolean multipartUploadEnabled = false;
-    // Threshold (bytes) above which multipart should be attempted when enabled (default 5MB)
-    private int multipartUploadThreshold = 5 * 1024 * 1024;
-    // Multipart part size (bytes). Each part (except last) must be >=5MB. Default 5MB.
-    private int multipartUploadPartSize = 5 * 1024 * 1024;
+    // Enable stream upload support (opt-in, default false)
+    private boolean streamUploadEnabled = false;
+    // Threshold (bytes) above which stream should be attempted when enabled (default 5MB)
+    private long streamUploadThreshold = 5 * 1024 * 1024L;
+    // Stream part size (bytes). Each part (except last) must be >=5MB. Default 5MB.
+    private long streamUploadPartSize = 5 * 1024 * 1024L;
     /**
      * This field is optional, it is set only when we want to configure S3 Server Side Encryption with KMS.
      */
@@ -49,9 +50,10 @@ public abstract class PayloadStorageConfigurationBase {
         this.payloadSizeThreshold = other.getPayloadSizeThreshold();
         this.serverSideEncryptionStrategy = other.getServerSideEncryptionStrategy();
         this.objectCannedACL = other.getObjectCannedACL();
-        this.multipartUploadEnabled = other.isMultipartUploadEnabled();
-        this.multipartUploadThreshold = other.getMultipartUploadThreshold();
-        this.multipartUploadPartSize = other.getMultipartUploadPartSize();
+        this.streamUploadEnabled = other.isStreamUploadEnabled();
+        this.streamUploadThreshold = other.getStreamUploadThreshold();
+        this.streamUploadPartSize = other.getStreamUploadPartSize();
+        this.s3Region = other.getS3Region();
     }
 
     /**
@@ -185,54 +187,63 @@ public abstract class PayloadStorageConfigurationBase {
     }
 
     /**
-     * Checks whether multipart upload support is enabled. Default: false.
+     * Checks whether stream upload support is enabled. Default: false.
      *
-     * @return true if multipart upload support is enabled.
+     * @return true if stream upload support is enabled.
      */
-    public boolean isMultipartUploadEnabled() { return multipartUploadEnabled; }
+    public boolean isStreamUploadEnabled() { return streamUploadEnabled; }
 
     /**
-     * Enable or disable multipart upload support. When enabling, callers should ensure they provide a PayloadStore
-     * implementation capable of multipart operations; otherwise normal single PUT behavior will be used.
+     * Enable or disable stream upload support. When enabling, callers should ensure they provide a PayloadStore
+     * implementation capable of stream operations; otherwise normal single PUT behavior will be used.
      *
-     * @param multipartUploadEnabled flag to enable/disable multipart support.
+     * @param streamUploadEnabled flag to enable/disable stream support.
      */
-    public void setMultipartUploadEnabled(boolean multipartUploadEnabled) { this.multipartUploadEnabled = multipartUploadEnabled; }
+    public void setStreamUploadEnabled(boolean streamUploadEnabled) { this.streamUploadEnabled = streamUploadEnabled; }
 
     /**
-     * Gets the multipart upload threshold in bytes. Default 5MB.
+     * Gets the stream upload threshold in bytes. Default 5MB.
      *
      * @return threshold in bytes.
      */
-    public int getMultipartUploadThreshold() { return multipartUploadThreshold; }
+    public long getStreamUploadThreshold() { return streamUploadThreshold; }
 
     /**
-     * Sets the multipart upload threshold in bytes. Values less than or equal to zero will reset to default (5MB).
+     * Sets the stream upload threshold in bytes. Values less than or equal to zero will reset to default (5MB).
      *
-     * @param multipartUploadThreshold threshold in bytes
+     * @param streamUploadThreshold threshold in bytes
      */
-    public void setMultipartUploadThreshold(int multipartUploadThreshold) {
-        if (multipartUploadThreshold <= 0) {
-            this.multipartUploadThreshold = 5 * 1024 * 1024;
+    public void setStreamUploadThreshold(long streamUploadThreshold) {
+        long min = 5 * 1024 * 1024L;
+        if (streamUploadThreshold <= min) {
+            this.streamUploadThreshold = min;
         } else {
-            this.multipartUploadThreshold = multipartUploadThreshold;
+            this.streamUploadThreshold = streamUploadThreshold;
         }
     }
 
     /**
-     * Gets the configured multipart upload part size (bytes). Default 5MB.
+     * Gets the configured stream upload part size (bytes). Default 5MB.
      */
-    public int getMultipartUploadPartSize() { return multipartUploadPartSize; }
+    public long getStreamUploadPartSize() { return streamUploadPartSize; }
 
     /**
-     * Sets the multipart upload part size (bytes). Values < 5MB are rounded up to 5MB.
+     * Sets the stream upload part size (bytes). Values < 5MB are rounded up to 5MB.
      */
-    public void setMultipartUploadPartSize(int partSize) {
-        int min = 5 * 1024 * 1024;
+    public void setStreamUploadPartSize(long partSize) {
+        long min = 5 * 1024 * 1024L;
         if (partSize < min) {
-            this.multipartUploadPartSize = min;
+            this.streamUploadPartSize = min;
         } else {
-            this.multipartUploadPartSize = partSize;
+            this.streamUploadPartSize = partSize;
         }
+    }
+
+    public void setS3Region(String s3Region) {
+        this.s3Region = s3Region;
+    }
+
+    public String getS3Region() {
+        return this.s3Region;
     }
 }

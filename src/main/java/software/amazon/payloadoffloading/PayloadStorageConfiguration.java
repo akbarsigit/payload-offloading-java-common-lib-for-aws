@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.annotations.NotThreadSafe;
 import software.amazon.awssdk.core.exception.SdkClientException;
+import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ObjectCannedACL;
 
@@ -35,14 +36,17 @@ public class PayloadStorageConfiguration extends PayloadStorageConfigurationBase
     private static final Logger LOG = LoggerFactory.getLogger(PayloadStorageConfiguration.class);
 
     private S3Client s3;
+    private S3AsyncClient s3Async;
 
     public PayloadStorageConfiguration() {
         s3 = null;
+        s3Async = null;
     }
 
     public PayloadStorageConfiguration(PayloadStorageConfiguration other) {
         super(other);
         this.s3 = other.getS3Client();
+        this.s3Async = other.getS3AsyncClient();
     }
 
     /**
@@ -103,6 +107,37 @@ public class PayloadStorageConfiguration extends PayloadStorageConfigurationBase
     }
 
     /**
+     * Sets the optional Amazon S3 async client to be used for TransferManager.
+     * This is useful for pre-configuring the async client with specific endpoint/credentials
+     * (e.g., for LocalStack testing).
+     *
+     * @param s3AsyncClient The S3AsyncClient to use for TransferManager operations.
+     */
+    public void setS3AsyncClient(S3AsyncClient s3AsyncClient) {
+        this.s3Async = s3AsyncClient;
+    }
+
+    /**
+     * Sets the optional Amazon S3 async client to be used for TransferManager.
+     *
+     * @param s3AsyncClient The S3AsyncClient to use for TransferManager operations.
+     * @return the updated PayloadStorageConfiguration object.
+     */
+    public PayloadStorageConfiguration withS3AsyncClient(S3AsyncClient s3AsyncClient) {
+        setS3AsyncClient(s3AsyncClient);
+        return this;
+    }
+
+    /**
+     * Gets the Amazon S3 async client which is being used for TransferManager operations.
+     *
+     * @return Reference to the Amazon S3 async client, or null if not configured.
+     */
+    public S3AsyncClient getS3AsyncClient() {
+        return s3Async;
+    }
+
+    /**
      * Sets the payload size threshold for storing payloads in Amazon S3.
      *
      * @param payloadSizeThreshold Payload size threshold to be used for storing in Amazon S3.
@@ -150,22 +185,32 @@ public class PayloadStorageConfiguration extends PayloadStorageConfigurationBase
     }
 
     /**
-     * Enables or disables multipart upload support.
-     * @param enabled true to enable multipart uploads when threshold exceeded.
+     * Enables or disables stream upload support.
+     * @param enabled true to enable stream uploads when threshold exceeded.
      * @return updated configuration
      */
-    public PayloadStorageConfiguration withMultipartUploadEnabled(boolean enabled) {
-        setMultipartUploadEnabled(enabled);
+    public PayloadStorageConfiguration withStreamUploadEnabled(boolean enabled) {
+        setStreamUploadEnabled(enabled);
         return this;
     }
 
     /**
-     * Sets the multipart upload threshold (in bytes). Only used when multipart upload is enabled.
+     * Sets the stream upload threshold (in bytes). Only used when stream upload is enabled.
      * @param threshold threshold in bytes (must be >0) otherwise default (5MB) is applied.
      * @return updated configuration
      */
-    public PayloadStorageConfiguration withMultipartUploadThreshold(int threshold) {
-        setMultipartUploadThreshold(threshold);
+    public PayloadStorageConfiguration withStreamUploadThreshold(int threshold) {
+        setStreamUploadThreshold(threshold);
+        return this;
+    }
+
+    public PayloadStorageConfiguration withStreamUploadPartSize(int partSize) {
+        setStreamUploadPartSize(partSize);
+        return this;
+    }
+
+    public PayloadStorageConfiguration withS3Region(String s3Region) {
+        setS3Region(s3Region);
         return this;
     }
 }

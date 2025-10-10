@@ -18,8 +18,8 @@ public class CustomerKey implements ServerSideEncryptionStrategy {
     }
 
     @Override
-    public void decorate(CreateMultipartUploadRequest.Builder createMultipartUploadRequestBuilder) {
-        createMultipartUploadRequestBuilder.serverSideEncryption(ServerSideEncryption.AWS_KMS);
-        createMultipartUploadRequestBuilder.ssekmsKeyId(awsKmsKeyId);
+    public void decorate(CreateMultipartUploadRequest.Builder createStreamUploadRequestBuilder) {
+        createStreamUploadRequestBuilder.serverSideEncryption(ServerSideEncryption.AWS_KMS);
+        createStreamUploadRequestBuilder.ssekmsKeyId(awsKmsKeyId);
     }
 }

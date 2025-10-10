@@ -5,5 +5,5 @@ import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
 
 public interface ServerSideEncryptionStrategy {
     void decorate(PutObjectRequest.Builder putObjectRequestBuilder);
-    void decorate(CreateMultipartUploadRequest.Builder createMultipartUploadRequestBuilder);
+    void decorate(CreateMultipartUploadRequest.Builder createStreamUploadRequestBuilder);
 }

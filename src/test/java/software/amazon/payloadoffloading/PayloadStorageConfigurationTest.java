@@ -101,49 +101,49 @@ public class PayloadStorageConfigurationTest {
     }
 
     @Test
-    public void testMultipartUploadEnabled() {
+    public void testStreamUploadEnabled() {
         PayloadStorageConfiguration payloadStorageConfiguration = new PayloadStorageConfiguration();
         
-        payloadStorageConfiguration.setMultipartUploadEnabled(true);
-        assertTrue(payloadStorageConfiguration.isMultipartUploadEnabled());
+        payloadStorageConfiguration.setStreamUploadEnabled(true);
+        assertTrue(payloadStorageConfiguration.isStreamUploadEnabled());
         
-        payloadStorageConfiguration.setMultipartUploadEnabled(false);
-        assertFalse(payloadStorageConfiguration.isMultipartUploadEnabled());
+        payloadStorageConfiguration.setStreamUploadEnabled(false);
+        assertFalse(payloadStorageConfiguration.isStreamUploadEnabled());
     }
 
     @Test
-    public void testMultipartUploadThreshold() {
+    public void testStreamUploadThreshold() {
         PayloadStorageConfiguration payloadStorageConfiguration = new PayloadStorageConfiguration();
         
         int customThreshold = 10 * 1024 * 1024; // 10MB
-        payloadStorageConfiguration.setMultipartUploadThreshold(customThreshold);
-        assertEquals(customThreshold, payloadStorageConfiguration.getMultipartUploadThreshold());
+        payloadStorageConfiguration.setStreamUploadThreshold(customThreshold);
+        assertEquals(customThreshold, payloadStorageConfiguration.getStreamUploadThreshold());
     }
 
     @Test
-    public void testMultipartUploadPartSize() {
+    public void testStreamUploadPartSize() {
         PayloadStorageConfiguration payloadStorageConfiguration = new PayloadStorageConfiguration();
         
         int customPartSize = 10 * 1024 * 1024; // 10MB
-        payloadStorageConfiguration.setMultipartUploadPartSize(customPartSize);
-        assertEquals(customPartSize, payloadStorageConfiguration.getMultipartUploadPartSize());
+        payloadStorageConfiguration.setStreamUploadPartSize(customPartSize);
+        assertEquals(customPartSize, payloadStorageConfiguration.getStreamUploadPartSize());
     }
 
     @Test
-    public void testMultipartConfigurationInCopyConstructor() {
+    public void testStreamConfigurationInCopyConstructor() {
         S3Client s3 = mock(S3Client.class);
         
         PayloadStorageConfiguration original = new PayloadStorageConfiguration();
         original.withPayloadSupportEnabled(s3, s3BucketName)
-                .withMultipartUploadEnabled(true)
-                .withMultipartUploadThreshold(10 * 1024 * 1024)
-                .setMultipartUploadPartSize(8 * 1024 * 1024);
+                .withStreamUploadEnabled(true)
+                .withStreamUploadThreshold(10 * 1024 * 1024)
+                .setStreamUploadPartSize(8 * 1024 * 1024);
         
         PayloadStorageConfiguration copy = new PayloadStorageConfiguration(original);
         
-        assertTrue(copy.isMultipartUploadEnabled());
-        assertEquals(10 * 1024 * 1024, copy.getMultipartUploadThreshold());
-        assertEquals(8 * 1024 * 1024, copy.getMultipartUploadPartSize());
+        assertTrue(copy.isStreamUploadEnabled());
+        assertEquals(10 * 1024 * 1024, copy.getStreamUploadThreshold());
+        assertEquals(8 * 1024 * 1024, copy.getStreamUploadPartSize());
         assertNotSame(copy, original);
     }
 }

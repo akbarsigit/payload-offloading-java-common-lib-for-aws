@@ -24,7 +24,7 @@ public class CustomerKeyTest {
     }
 
     @Test
-    public void testCustomerKeyStrategySetsMultipartUploadEncryptionValues() {
+    public void testCustomerKeyStrategySetsStreamUploadEncryptionValues() {
         CustomerKey customerKey = new CustomerKey(AWS_KMS_KEY_ID);
 
         CreateMultipartUploadRequest.Builder createMultipartUploadRequestBuilder = CreateMultipartUploadRequest.builder();
