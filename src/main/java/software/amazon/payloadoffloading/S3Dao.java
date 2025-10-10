@@ -28,24 +28,17 @@ import java.util.concurrent.ExecutorService;
  */
 public class S3Dao {
     private static final Logger LOG = LoggerFactory.getLogger(S3Dao.class);
-    
     private final S3Client s3Client;
     private final ServerSideEncryptionStrategy serverSideEncryptionStrategy;
     private final ObjectCannedACL objectCannedACL;
     private S3AsyncClient s3AsyncClient;
-    
+
     public S3Dao(S3Client s3Client) {
         this.s3Client = s3Client;
         this.serverSideEncryptionStrategy = null;
         this.objectCannedACL = null;
     }
 
-    /**
-     * Constructor with SSE and ACL configuration (non-streaming).
-     * @param s3Client The S3 sync client
-     * @param serverSideEncryptionStrategy Server-side encryption configuration
-     * @param objectCannedACL Canned ACL configuration
-     */
     public S3Dao(S3Client s3Client, ServerSideEncryptionStrategy serverSideEncryptionStrategy, ObjectCannedACL objectCannedACL) {
         this.s3Client = s3Client;
         this.serverSideEncryptionStrategy = serverSideEncryptionStrategy;
@@ -155,7 +148,7 @@ public class S3Dao {
 
 
     /**
-     * Stores a stream of data to S3 using TransferManager for efficient multipart uploads.
+     * Stores a stream of data to S3 using TransferManager
      * Requires S3AsyncClient to be provided in the constructor.
      * 
      * @param bucket The S3 bucket name

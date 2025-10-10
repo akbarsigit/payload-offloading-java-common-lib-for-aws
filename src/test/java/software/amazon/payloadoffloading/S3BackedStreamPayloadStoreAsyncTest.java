@@ -55,9 +55,7 @@ public class S3BackedStreamPayloadStoreAsyncTest {
 
     @Test
     public void testStoreOriginalPayloadStreamWithCustomPartSize() {
-        // Since part size is now configured at construction time, this test verifies
-        // that the store operation works correctly with the configured DAO
-        String payload = generateString(12 * 1024); // Small payload for testing
+        String payload = generateString(12 * 1024);
         String s3Key = "custom-size-key";
         java.io.InputStream payloadStream = new java.io.ByteArrayInputStream(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
@@ -97,7 +95,6 @@ public class S3BackedStreamPayloadStoreAsyncTest {
         java.io.InputStream payloadStream = new java.io.ByteArrayInputStream(ANY_PAYLOAD.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         String actualPayloadPointer = streamPayloadStore.storeOriginalPayloadStream(payloadStream, ANY_S3_KEY).join();
 
-        // Should still return valid pointer even if DAO returns null/void
         assertNotNull(actualPayloadPointer);
         PayloadS3Pointer pointer = PayloadS3Pointer.fromJson(actualPayloadPointer);
         assertEquals(S3_BUCKET_NAME, pointer.getS3BucketName());

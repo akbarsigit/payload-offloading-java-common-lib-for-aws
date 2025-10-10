@@ -49,9 +49,7 @@ public class S3BackedStreamPayloadStoreTest {
 
     @Test
     public void testStoreOriginalPayloadStreamWithCustomPartSize() {
-        // Since part size is now configured at construction time, this test verifies
-        // that the store operation works correctly with the configured DAO
-        String payload = generateString(12 * 1024); // Small payload for testing
+        String payload = generateString(12 * 1024);
         String s3Key = "custom-size-key";
         java.io.InputStream payloadStream = new java.io.ByteArrayInputStream(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 

@@ -2,8 +2,8 @@ package software.amazon.payloadoffloading;
 
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
 import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

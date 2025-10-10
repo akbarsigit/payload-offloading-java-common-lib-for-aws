@@ -29,25 +29,14 @@ import java.util.concurrent.Executors;
  */
 public class S3AsyncDao {
     private static final Logger LOG = LoggerFactory.getLogger(S3AsyncDao.class);
-    
     private final S3AsyncClient s3Client;
     private final ServerSideEncryptionStrategy serverSideEncryptionStrategy;
     private final ObjectCannedACL objectCannedACL;
 
-    /**
-     * Constructor for basic S3 operations (non-streaming).
-     * @param s3Client The S3 async client for standard operations
-     */
     public S3AsyncDao(S3AsyncClient s3Client) {
         this(s3Client, null, null);
     }
 
-    /**
-     * Full constructor with SSE and ACL configuration.
-     * @param s3Client The S3 async client
-     * @param serverSideEncryptionStrategy Server-side encryption configuration
-     * @param objectCannedACL Canned ACL configuration
-     */
     public S3AsyncDao(
         S3AsyncClient s3Client,
         ServerSideEncryptionStrategy serverSideEncryptionStrategy,
