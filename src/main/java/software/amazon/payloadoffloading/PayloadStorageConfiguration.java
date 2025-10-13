@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.annotations.NotThreadSafe;
 import software.amazon.awssdk.core.exception.SdkClientException;
-import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ObjectCannedACL;
 
@@ -36,8 +35,8 @@ public class PayloadStorageConfiguration extends PayloadStorageConfigurationBase
     private static final Logger LOG = LoggerFactory.getLogger(PayloadStorageConfiguration.class);
 
     private S3Client s3;
-    private int streamUploadPartSize;
-    private int streamUploadThreshold;
+    private int streamUploadPartSize = 5 * 1024 * 1024;
+    private int streamUploadThreshold = 5 * 1024 * 1024;
 
     public PayloadStorageConfiguration() {
         s3 = null;

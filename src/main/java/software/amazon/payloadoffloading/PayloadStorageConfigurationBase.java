@@ -23,10 +23,6 @@ public abstract class PayloadStorageConfigurationBase {
     private boolean payloadSupport = false;
     // Enable stream upload support (opt-in, default false)
     private boolean streamUploadEnabled = false;
-    // Threshold (bytes) above which stream should be attempted when enabled (default 5MB)
-    private long streamUploadThreshold = 5 * 1024 * 1024L;
-    // Stream part size (bytes). Each part (except last) must be >=5MB. Default 5MB.
-    private long streamUploadPartSize = 5 * 1024 * 1024L;
     /**
      * This field is optional, it is set only when we want to configure S3 Server Side Encryption with KMS.
      */

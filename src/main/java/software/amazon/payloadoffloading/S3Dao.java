@@ -35,8 +35,8 @@ public class S3Dao {
     private final S3Client s3Client;
     private final ServerSideEncryptionStrategy serverSideEncryptionStrategy;
     private final ObjectCannedACL objectCannedACL;
-    private int streamUploadPartSize = 5 * 1024 * 1024; // Default 5MB
-    private int streamUploadThreshold = 5 * 1024 * 1024; // Default 5MB
+    private int streamUploadPartSize = 5 * 1024 * 1024;
+    private int streamUploadThreshold = 5 * 1024 * 1024;
 
     public S3Dao(S3Client s3Client) {
         this.s3Client = s3Client;
